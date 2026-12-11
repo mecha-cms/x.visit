@@ -1,7 +1,7 @@
 {
-  "description": "Counts page views.",
+  "description": "Counts page visits.",
   "license": "GPL-3.0-or-later",
-  "name": "mecha-cms/x.view",
+  "name": "mecha-cms/x.visit",
   "require": {
     "mecha-cms/x.page": "^3.0.0"
   }

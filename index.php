@@ -1,54 +1,74 @@
-<?php namespace x\view;
+<?php namespace x\visit;
 
-// Is online…
-if (!\in_array(\ip(), ['127.0.0.1', '::1'])) {
-    // Is logged out…
-    if (!(isset($state->x->user, $user) && $user->exist)) {
-        function route__page($content, $path) {
-            if (null !== $content) {
-                return $content;
-            }
-            $request = \status()[1] ?? [];
-            // Do not count page view(s) if page is requested with something else other than normal web browser(s)
-            if (
-                // <https://developer.mozilla.org/en-US/docs/Web/HTTP/Link_prefetching_FAQ#as_a_server_admin_can_i_distinguish_prefetch_requests_from_normal_requests>
-                isset($request['purpose']) && 'prefetch' === $request['purpose'] ||
-                isset($request['x-moz']) && 'prefetch' === $request['x-moz'] ||
-                isset($request['x-purpose']) && 'prefetch' === $request['x-purpose'] ||
-                isset($request['x-purpose']) && 'preview' === $request['x-purpose']
-            ) {
-                return $content;
-            }
-            \extract(\lot(), \EXTR_SKIP);
-            $folder = \rtrim(\LOT . \D . 'page' . \D . \strtr(\trim($path ?? $state->route ?? 'index', '/'), ['/' => \D]), \D);
-            if ($file = \exist([
-                $folder . '.archive',
-                $folder . '.page'
-            ], 1)) {
-                $view = \dirname($file) . \D . \pathinfo($file, \PATHINFO_FILENAME) . \D . 'view.data';
-                if (!\is_file($view)) {
-                    if (!\is_dir($d = \dirname($view))) {
-                        \mkdir($d, 0775, true);
-                    }
-                    \file_put_contents($view, '1'); // Starts at `1`
-                    \chmod($view, 0600);
-                } else {
-                    if (\is_readable($view) && \is_writable($view) && false !== ($v = \file_get_contents($view))) {
-                        if (($v = (int) $v) > 0) {
-                            if (false !== \file_put_contents($view . '~', (string) ($v + 1))) { // Increment value by `1`
-                                \rename($view . '~', $view);
-                                \chmod($view, 0600);
-                            }
-                        } else {
-                            // If `$v` ever becomes `0` then something must have gone wrong. It is better not to do
-                            // anything. Better to lose one page view than to lose it all by accidentally writing the
-                            // page view data back to `1`.
-                        }
-                    }
-                }
-            }
-            return $content;
+if (\in_array(\ip(), ['127.0.0.1', '::1'])) {
+    return; // Offline, ignore!
+}
+
+if (isset($state->x->user, $user) && $user->exist) {
+    return; // Logged-in, ignore!
+}
+
+function route__page($content, $path) {
+    if (null !== $content) {
+        return $content;
+    }
+    // Do not count page visit(s) if page is requested with something else other than normal web browser(s)
+    if (
+        // <https://http.dev/sec-purpose>
+        \ask('sec-purpose') ||
+        // <https://http.dev/purpose>
+        'prefetch' === \ask('purpose') ||
+        'prefetch' === \ask('x-moz') ||
+        'prefetch' === \ask('x-purpose') ||
+        'preview' === \ask('x-purpose')
+    ) {
+        return;
+    }
+    \extract(\lot(), \EXTR_SKIP);
+    $path = \trim($path ?? $state->home ?? 'index', '/');
+    if (!$file = \exist(\LOT . \D . 'page' . \D . $path . '.{' . \x\page\x() . '}', 1)) {
+        return;
+    }
+    $folder = \dirname($file) . \D . \pathinfo($file, \PATHINFO_FILENAME) . \D . '+';
+    if (!\is_dir($folder) && !\mkdir($folder, 0775, true) && !\is_dir($folder)) {
+        return;
+    }
+    if (!$lock = \fopen($folder . \D . 'visit.lock', 'c')) {
+        return;
+    }
+    try {
+        if (!\flock($lock, \LOCK_EX)) {
+            return;
         }
-        \Hook::set('route.page', __NAMESPACE__ . "\\route__page", 0);
+        \clearstatcache();
+        $past = 0;
+        if ($visit = \exist($folder . \D . 'visit.{json,yaml,yml}', 1)) {
+            if (!\is_readable($visit)) {
+                return;
+            }
+            $s = \trim((string) \file_get_contents($visit));
+            // Better to lose one page visit than to write away the wrong data
+            if ("" === $s || \strspn($s, '0123456789') !== \strlen($s) || ($past = (int) $s) < 1) {
+                return;
+            }
+        } else {
+            $visit = $folder . \D . 'visit.json';
+        }
+        if (!$f = \fopen($ff = $visit . '~', 'w')) {
+            return;
+        }
+        \chmod($ff, 0600);
+        $now = (string) ($past + 1);
+        if ($valid = \strlen($now) === \fwrite($f, $now) && \fflush($f)) {
+            $valid = \fsync($f);
+        }
+        $valid = \fclose($f) && $valid;
+        if (!$valid || !\rename($ff, $visit)) {
+            \is_file($ff) && \unlink($ff);
+        }
+    } finally {
+        \fclose($lock);
     }
 }
+
+\Hook::set('route.page', __NAMESPACE__ . "\\route__page", 0);
