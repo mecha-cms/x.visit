@@ -41,7 +41,6 @@ function route__page($content, $path) {
             return;
         }
         \clearstatcache();
-        $past = 0;
         if ($visit = \exist($folder . \D . 'visit.{json,yaml,yml}', 1)) {
             if (!\is_readable($visit)) {
                 return;
@@ -58,7 +57,7 @@ function route__page($content, $path) {
             return;
         }
         \chmod($ff, 0600);
-        $now = (string) ($past + 1);
+        $now = (string) (($past ?? 0) + 1);
         if ($valid = \strlen($now) === \fwrite($f, $now) && \fflush($f)) {
             $valid = \fsync($f);
         }
