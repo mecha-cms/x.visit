@@ -2,9 +2,9 @@
 
 use Hook;
 use const D, LOT;
-use const EXTR_SKIP, LOCK_EX, PATHINFO_FILENAME;
+use const LOCK_EX, PATHINFO_FILENAME;
 use function _ask, _exist, _ip, _top, x\page\x;
-use function chmod, clearstatcache, dirname, extract, fclose, fflush, file_get_contents, flock, fopen, fsync, fwrite, in_array, is_dir, is_file, is_readable, mkdir, pathinfo, rename, strlen, strspn, trim, unlink;
+use function chmod, clearstatcache, dirname, fclose, fflush, file_get_contents, flock, fopen, fsync, fwrite, in_array, is_dir, is_file, is_readable, mkdir, pathinfo, rename, strlen, strspn, trim, unlink;
 
 if (in_array(_ip(), ['127.0.0.1', '::1'], true)) {
     return; // Offline, ignore!
@@ -30,7 +30,7 @@ function route__page($content, $path) {
     ) {
         return;
     }
-    extract(_top(), EXTR_SKIP);
+    $state = _top('state');
     $path = trim($path ?? $state->home ?? 'index', '/');
     if (!$file = _exist(LOT . D . 'page' . D . $path . '.{' . x() . '}', 1)) {
         return;
@@ -57,7 +57,7 @@ function route__page($content, $path) {
                 return;
             }
         } else {
-            $visit = $folder . \D . 'visit.json';
+            $visit = $folder . D . 'visit.json';
         }
         if (!$f = fopen($ff = $visit . '~', 'w')) {
             return;
