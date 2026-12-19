@@ -3,7 +3,7 @@
 use Hook;
 use const D, LOT;
 use const EXTR_SKIP, LOCK_EX, PATHINFO_FILENAME;
-use function _ask, _exist, _ip, _lot;
+use function _ask, _exist, _ip, _top, x\page\x;
 use function chmod, clearstatcache, dirname, extract, fclose, fflush, file_get_contents, flock, fopen, fsync, fwrite, in_array, is_dir, is_file, is_readable, mkdir, pathinfo, rename, strlen, strspn, trim, unlink;
 
 if (in_array(_ip(), ['127.0.0.1', '::1'], true)) {
